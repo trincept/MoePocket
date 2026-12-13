@@ -6,9 +6,12 @@ Mix 407 layers across 13 categories to create a 1000×1100 portrait. No wallet o
 
 ## Start here
 
+**Live Demo** —
+[Launch Moe Pocket Web](https://trincept.github.io/MoePocket/)
+
 **Windows, macOS and Linux** — Open `MoePocket.html` from GitHub Releases in a modern browser. The file works offline. Click or scroll to browse and use **+ / −** to zoom.
 
-**Cardputer Zero** — Extract `MoePocket.zip` from Releases into `~/MoePocket` on the Zero. Run these commands as the device user.
+**Cardputer Zero** — Extract `MoePocket.zip` from Releases into `~/MoePocket` on the Zero. Run these commands as the device user to ensure the correct environment and add it to the home launcher.
 
 ```sh
 cd ~/MoePocket
@@ -16,7 +19,7 @@ sudo apt install curl ca-certificates python3 librsvg2-2 libcairo2 fonts-dejavu-
 sh install-menu.sh
 ```
 
-Keep the folder in place and open **Moe Pocket** from HOME. Reboot if the icon hasn't appeared. All artwork is included.
+Keep the folder in place and open **Moe Pocket** from the Home launcher. Reboot if the icon hasn't appeared. All artwork is included.
 
 ## Controls
 
@@ -29,7 +32,7 @@ Keep the folder in place and open **Moe Pocket** from HOME. Reboot if the icon h
 | Load | L |
 | Help | H, also Fn+H on the Zero |
 
-**On the Zero**, saves go to `~/Pictures/Moe/` as `moe1.png` and `moe1.json`. Keep both files. Press **L**, browse with **F / X**, then **Enter** to load or **B** to cancel. **Q** quits.
+**On the Cardputer Zero**, saves go to `~/Pictures/Moe/` as `moe1.png` and `moe1.json`. Keep both files. Press **L**, browse with **F / X**, then **Enter** to load or **B** to cancel. **Q** quits.
 
 **In a browser**, save an editable PNG with **E**. Press **J** for a separate JSON recipe. Drop a desktop PNG or a JSON from either edition onto the maker to reopen it.
 
@@ -46,7 +49,7 @@ Keep the folder in place and open **Moe Pocket** from HOME. Reboot if the icon h
 <details>
 <summary>Web hosting and development</summary>
 
-Serve `index.html` and `layers/` together over HTTP or GitHub Pages. The web edition fetches individual layers on demand. For offline use, open the standalone HTML instead.
+Serve `index.html` and `layers/` together over HTTP or GitHub Pages. The web edition fetches individual layers on demand. For offline use, open the standalone release HTML instead.
 
 From the source repository on Linux with the dependencies above, run `python3 build_desktop.py` to regenerate both HTML editions. Run `python3 -m unittest`, `node test_desktop.cjs` and `node test_desktop.cjs --hosted` to check them.
 
