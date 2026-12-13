@@ -1,0 +1,30 @@
+# Publish these via GitHub Releases.
+/MoePocket.html
+/MoePocket.zip
+/MoePocket.tmp
+*.html.tmp
+__pycache__/
+*.py[cod]
+*.part
+.DS_Store
+Thumbs.db
+/check.html
+/check1.png
+/check2.png
+/desktop-1x.png
+/desktop-3x.png
+/traits.csv
+/moe-live.csv
+/moe-download.log
+
+# Local publishing notes
+/PUBLISH.md
+/STORE.md
+.env
+.env.*
+*.log
+*.pem
+*.key
+/.moe-*.csv
+/moe[0-9]*.json
+/moe[0-9]*.png

@@ -1,0 +1,5 @@
+trait_type,value,file
+Background,Sky,layers/sky.png
+Body,Base,layers/base.png
+Hat,None,
+Hat,Bow,layers/bow.png

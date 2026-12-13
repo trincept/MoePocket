@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Moe Pocket</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0; min-height:100vh; display:grid; place-items:center; background:radial-gradient(ellipse at center,#382222,#190f12); color:#ffe4a1; font:14px system-ui,sans-serif}
+main {position:relative; display:flex; width:min(320px,100vw,188.235vh); aspect-ratio:32/17; box-shadow:0 14px 48px #0009,0 0 0 1px #b05b46; background:#692523; user-select:none}
+canvas {width:48.4375%;height:100%}
+svg {width:51.5625%;height:100%;cursor:pointer;overflow:hidden}
+text {font-family:"DejaVu Sans",Verdana,Arial,sans-serif}
+#loading {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;
+  min-width:144px;padding:10px 16px;border:1px solid #efba67;border-radius:6px;
+  background:linear-gradient(#a34b40,#702520);color:#ffe19a;text-align:center;
+  font:bold 14px system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  text-shadow:0 1px #42150e;box-shadow:inset 0 1px #cd7960,0 3px 0 #42150e,0 5px 14px #21070588}
+#status {position:absolute;left:0;top:calc(100% + 12px);width:100%;text-align:center;font-size:13px}
+body.drop main {outline:3px solid #f3cf76}
+</style>
+</head>
+<body>
+<main id="maker">
+<canvas width="1000" height="1100" id="portrait" aria-label="Portrait"></canvas>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="155 0 165 170" id="panel" role="group" aria-label="Trait controls"></svg>
+<output id="status" aria-live="polite"></output>
+<output id="loading" aria-live="off">Loading 0%</output>
+</main>
+<input hidden type="file" accept=".json,.png" id="open">
+<!-- Artwork by @bluudmg, moemoe LLC. https://moemoe.llc/
+<!--LICENSE-->
+-->
+<script>
+let lastProgress=0;
+const loading=document.getElementById('loading');
+function progress(percent){
+  if(!loading.hidden&&percent>lastProgress){lastProgress=percent;loading.textContent='Loading '+percent+'%';}
+}
+</script>
+<!--ASSETS-->
+<script>
+'use strict';
+const pack=/*CATALOG*/;
+const urls=/*URLS*/null;
+const cats=pack.categories;
+const $=id=>document.getElementById(id);
+const panel=$('panel'), canvas=$('portrait'), ctx=canvas.getContext('2d');
+// Composite into one reusable back buffer. Never clear or dim the visible canvas.
+const back=document.createElement('canvas');
+back.width=canvas.width;
+back.height=canvas.height;
+const buffer=back.getContext('2d');
+ctx.globalCompositeOperation='copy';
+const cache=new Map();
+let category=0, values=[], zoom=1, help=false, revision=0, busy=true, saving=false;
+let lastSave=null, counter=0, clearMessage;
+try {counter=Number(localStorage.getItem('moe-number'))||0} catch {}
+function message(text) {
+  clearTimeout(clearMessage);
+  $('status').textContent=text;
+  if(text) clearMessage=setTimeout(()=>$('status').textContent='',4500);
+}
+function pick(items) {return items[Math.floor(Math.random()*items.length)]}
+function randomize(){
+  const hair=[];
+  values=cats.map((c,index)=>{
+    if(pack.hair.includes(c.key)){
+      c.options.forEach((_,i)=>hair.push([index,i]));
+      return null;
+    }
+    if(pack.optional.includes(c.key) && Math.random()<.5) return c.options.indexOf('Off');
+    return pick(c.options.map((_,i)=>i).filter(i=>c.options[i]!=='Off'));
+  });
+  if(hair.length){const [index,i]=pick(hair); values[index]=i}
+}
+function select(i){
+  const c=cats[category];
+  if(i<0 || i>=c.options.length) return;
+  if(pack.hair.includes(c.key)) cats.forEach((other,j)=>{
+    if(pack.hair.includes(other.key)) values[j]=null;
+  });
+  values[category]=i;
+  refresh();
+}
+function step(delta){
+  const n=cats[category].options.length;
+  const current=values[category] ?? (delta>0?-1:0);
+  select((current+delta+n)%n);
+}
+function changeCategory(delta){
+  category=(category+delta+cats.length)%cats.length;
+  drawPanel();
+}
+function magnify(delta){
+  zoom=Math.max(1,Math.min(8,zoom+delta));
+  $('maker').style.width='min('+320*zoom+'px,100vw,188.235vh)';
+}
+function drawPanel(){
+  const c=cats[category], choice=values[category] ?? c.options.length;
+  panel.innerHTML=pack.defs+c.panels[choice]+(help?helpPanel:'');
+  panel.setAttribute('aria-label',c.key+' · '+(c.options[choice]??'Off'));
+}
+const helpPanel=`<rect x="155" width="165" height="170" fill="#210705" opacity=".6"/>
+<rect x="159" y="7" width="157" height="157" rx="6" fill="url(#lacquer)" stroke="#efba67"/>
+<rect x="164" y="29" width="147" height="113" rx="4" fill="url(#well)"/>
+<g fill="#ffdf98" font-size="11" font-weight="bold"><text x="171" y="23">HELP</text>
+<text x="304" y="23" text-anchor="end">×</text>
+<text x="170" y="44">L</text><text x="170" y="62">J</text><text x="170" y="80">E</text>
+<text x="170" y="98">R</text><text x="170" y="116">− +</text><text x="170" y="134">↕</text></g>
+<g font-size="10" fill="#fff1d7"><text x="194" y="44">Load PNG / JSON</text>
+<text x="194" y="62">Save trait JSON</text><text x="194" y="80">Save editable PNG</text>
+<text x="194" y="98">Mix portrait</text><text x="194" y="116">Zoom out / in</text>
+<text x="194" y="134">Scroll for traits</text>
+<text x="237" y="156" text-anchor="middle">H / Esc   Close</text></g>`;
+function imageFor(id){
+  if(!cache.has(id)){
+    const image=new Image();
+    image.src=urls?urls[id]:'data:image/png;base64,'+$('asset'+id).textContent;
+    cache.set(id,image.decode().then(()=>image).catch(error=>{
+      cache.delete(id);
+      throw error;
+    }));
+  }
+  const result=cache.get(id);
+  cache.delete(id);cache.set(id,result);
+  if(cache.size>24) cache.delete(cache.keys().next().value);
+  return result;
+}
+async function refresh(){
+  const token=++revision;
+  busy=true;
+  try {
+    drawPanel();
+    const ids=values.map((n,i)=>n===null?null:cats[i].images[n]).filter(id=>id!==null);
+    let decoded=0;
+    const images=await Promise.all(ids.map(async id=>{
+      const image=await imageFor(id);
+      if(token===revision && !loading.hidden)progress(urls?Math.floor(99*++decoded/ids.length):96+Math.floor(3*++decoded/ids.length));
+      return image;
+    }));
+    if(token!==revision)return;
+    buffer.clearRect(0,0,back.width,back.height);
+    for(const img of images)buffer.drawImage(img,0,0);
+    ctx.drawImage(back,0,0);
+    busy=false;
+    message('');
+    if(!loading.hidden){
+      progress(100);
+      setTimeout(()=>{loading.hidden=true},120);
+    }
+  }catch(e){
+    if(token===revision){
+      loading.hidden=true;
+      message('Could not display the selected layer.');
+    }
+  }
+}
+
+// A standard iTXt chunk keeps the editable recipe inside the exported PNG.
+const encoder=new TextEncoder(), decoder=new TextDecoder();
+const tag='MoePocket\0\0\0\0\0';
+function addRecipe(bytes,recipe){
+  const data=encoder.encode('iTXt'+tag+JSON.stringify(recipe));
+  const chunk=new Uint8Array(data.length+8), view=new DataView(chunk.buffer);
+  view.setUint32(0,data.length-4);chunk.set(data,4);
+  let crc=0xffffffff;
+  for(const b of data){
+    crc^=b;
+    for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  view.setUint32(chunk.length-4,~crc);
+  return new Blob([bytes.subarray(0,-12),chunk,bytes.subarray(-12)],{type:'image/png'});
+}
+function readRecipe(buffer){
+  const data=new Uint8Array(buffer), view=new DataView(buffer);
+  if(data[0]!==137)return JSON.parse(decoder.decode(data));
+  for(let p=8;p+12<=data.length;){
+    const len=view.getUint32(p);
+    if(p+12+len>data.length)break;
+    if(view.getUint32(p+4)===0x69545874){
+      const text=decoder.decode(data.subarray(p+8,p+8+len));
+      if(text.startsWith(tag))return JSON.parse(text.slice(tag.length));
+    }
+    p+=12+len;
+  }
+  throw Error('No recipe');
+}
+function restore(recipe){
+  const restored=cats.map(c=>pack.optional.includes(c.key)?c.options.indexOf('Off'):null);
+  const seen=new Set();
+  for(const {trait_type:key,value} of recipe.attributes){
+    const i=cats.findIndex(c=>c.key===key);
+    if(i<0||seen.has(key))throw Error('Unknown trait');
+    seen.add(key);
+    const n=cats[i].options.indexOf(value==='None'?'Off':value);
+    if(n<0)throw Error('Unknown value');
+    if(pack.hair.includes(key))cats.forEach((c,j)=>{if(pack.hair.includes(c.key))restored[j]=null});
+    restored[i]=n;
+  }
+  if(restored.some((n,i)=>n===null&&!pack.hair.includes(cats[i].key))||
+     !pack.hair.some(k=>seen.has(k)))throw Error('Missing traits');
+  return restored;
+}
+async function openFile(file){
+  if(!file)return;
+  try{
+    if(file.size>20000000)throw Error('File too large');
+    values=restore(readRecipe(await file.arrayBuffer()));
+    help=false;
+    await refresh();
+    if(!busy)message('Loaded '+file.name);
+  }catch{message('Open a Moe Pocket JSON or desktop PNG.')}
+}
+function download(blob,filename){
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download=filename;
+  document.body.append(link); link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  message('Download: '+filename);
+}
+async function save(jsonOnly){
+  if(busy||saving)return;
+  const key=values.join(',');
+  if(!lastSave || lastSave.key!==key || !jsonOnly){
+    counter++;
+    try{ localStorage.setItem('moe-number',String(counter)) }catch{}
+    lastSave={key,name:'moe'+counter};
+  }
+  const name=lastSave.name;
+  const attributes=values.flatMap((n,i)=>n===null?[]:[{trait_type:cats[i].key,value:cats[i].options[n]}]);
+  const recipe={name,image:name+'.png',attributes};
+  if(jsonOnly){
+    download(new Blob([JSON.stringify(recipe,null,2)],{type:'application/json'}),name+'.json');
+    return;
+  }
+  saving=true;
+  try{
+    const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    download(addRecipe(new Uint8Array(await png.arrayBuffer()),recipe),recipe.image);
+  }catch{message('Unable to export PNG.')}
+  finally{saving=false}
+}
+function action(key){
+  if(key==='h'||key==='Escape'||key==='F1'){
+    help=key==='Escape'?false:!help;drawPanel();return;
+  }
+  if(key==='+'||key==='='||key==='-'){magnify(key==='-'?-1:1);return}
+  if(help){
+    if(!['l','e','j','r'].includes(key))return;
+    help=false;drawPanel();
+  }
+  if(key==='l')$('open').click();
+  else if(key==='e'||key==='Enter'||key==='j')save(key==='j');
+  else if(key==='r'){randomize();refresh()}
+  else if(['ArrowLeft','z','a'].includes(key))changeCategory(-1);
+  else if(['ArrowRight','c','d'].includes(key))changeCategory(1);
+  else if(['ArrowUp','f','w'].includes(key))step(-1);
+  else if(['ArrowDown','x','s'].includes(key))step(1);
+}
+window.addEventListener('keydown',event=>{
+  if(event.ctrlKey||event.metaKey||event.altKey)return;
+  const key=event.key.length===1?event.key.toLowerCase():event.key;
+  if(event.repeat&&['l','e','j','Enter','h','r'].includes(key))return;
+  if(key.startsWith('Arrow')||key==='F1')event.preventDefault();
+  action(key);
+});
+panel.addEventListener('click',e=>{
+  const r=panel.getBoundingClientRect();
+  const x=155+165*(e.clientX-r.left)/r.width,y=170*(e.clientY-r.top)/r.height;
+  if(help){
+    if(y<29||y>=137)action('h');
+    else if(y<101)action(['l','j','e','r'][Math.floor((y-29)/18)]);
+    else if(y<120)action(x<238?'-':'+');
+    return;
+  }
+  if(y<18){action(x>=303?'+':x>=287?'-':'h');return}
+  if(y<26){category=Math.min(cats.length-1,Math.max(0,Math.floor((x-161)*cats.length/156)));drawPanel();return}
+  if(y<40){changeCategory(x<237?-1:1);return}
+  if(y<137){select(Math.floor((values[category]??0)/3)*3+Math.min(2,Math.floor((y-40)/31)));return}
+  if(y<154)action(x<172?'ArrowLeft':x<251?'ArrowRight':x<267?'ArrowUp':'ArrowDown');
+  else action(x<199?'r':x<258?'e':'h');
+});
+let lastWheel=-Infinity;
+$('maker').addEventListener('wheel',e=>{
+  if(e.ctrlKey||help)return;
+  e.preventDefault();
+  if(performance.now()-lastWheel<90)return;
+  lastWheel=performance.now();
+  const delta=Math.sign(e.deltaY||e.deltaX);
+  if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))changeCategory(delta);else step(delta);
+},{passive:false});
+$('open').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+window.ondragover=e=>{e.preventDefault();document.body.classList.add('drop')};
+window.ondragleave=()=>document.body.classList.remove('drop');
+window.ondrop=e=>{e.preventDefault();window.ondragleave();openFile(e.dataTransfer.files[0])};
+if(!urls)progress(96);
+randomize();refresh();
+</script>
+</body>
+</html>
